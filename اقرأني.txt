@@ -1,0 +1,11 @@
+مُحسِّن الصوت 1.0
+===============
+مستودع جديد على GitHub باسم AudioMaster (عام Public).
+
+1) ارفع كل الملفات: app.py و index.html و icon.ico و installer.iss و requirements.txt
+2) ارفع المجلد .github/workflows/main.yml كما هو (يمكن إنشاؤه من Add file > Create new file
+   ثم كتابة الاسم .github/workflows/main.yml ولصق المحتوى).
+3) Actions > Build AudioMaster > Run workflow
+4) بعد اكتمال البناء (نحو 10 دقائق) نزّل AudioMaster_Setup من Artifacts وثبّته.
+
+البناء يحمّل تلقائياً: FFmpeg، ونموذج RNNoise لتنقية الكلام، والخطوط العربية.

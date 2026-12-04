@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>مُحسِّن الصوت</title>
+<style>
+@font-face{font-family:"IBM Plex Sans Arabic";src:local("IBM Plex Sans Arabic"),url("fonts/IBMPlexSansArabic-Regular.ttf") format("truetype");font-weight:400;font-display:swap}
+@font-face{font-family:"IBM Plex Sans Arabic";src:local("IBM Plex Sans Arabic Medium"),url("fonts/IBMPlexSansArabic-Medium.ttf") format("truetype");font-weight:500;font-display:swap}
+@font-face{font-family:"IBM Plex Sans Arabic";src:local("IBM Plex Sans Arabic SemiBold"),url("fonts/IBMPlexSansArabic-SemiBold.ttf") format("truetype");font-weight:600 800;font-display:swap}
+@font-face{font-family:"Noto Naskh Arabic";src:local("Noto Naskh Arabic"),url("fonts/NotoNaskhArabic.ttf") format("truetype");font-display:swap}
+:root{--acc:#4a5d23;--acc2:#e7e9d8;--acc3:#3b4a1c;--gold:#b8862b;--gold2:#d4a84a;--gold3:#8a6417;--bd:#e2dccb;--tx:#23261d;--mut:#6b6450;--bg:#f6f3ea;--card:#fffdf8;--ok:#3b5217;--err:#a12a1f;--naskh:"Noto Naskh Arabic","Traditional Arabic",serif}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;font-family:"IBM Plex Sans Arabic","Segoe UI",Tahoma,Arial,sans-serif;color:var(--tx);background:var(--bg);font-size:14px;overflow:hidden}
+button,select,input{font-family:inherit;font-size:14px;color:inherit}
+svg.ic{width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle}
+#app{display:grid;grid-template-rows:60px 1fr auto;height:100vh}
+header{display:flex;align-items:center;gap:10px;padding:0 18px;background:var(--acc3);color:#f6f3ea}
+.logo{font-family:var(--naskh);font-weight:700;font-size:21px;display:flex;align-items:center;gap:9px}
+.logo svg.ic{width:28px;height:28px;stroke:var(--gold2);stroke-width:1.6}
+header .sub{color:#cfd4bb;font-size:13px}
+.grow{flex:1}
+.btn{border:1px solid #d6cfba;background:var(--card);border-radius:9px;padding:8px 14px;cursor:pointer;display:inline-flex;gap:7px;align-items:center;white-space:nowrap;min-height:36px}
+.btn:hover{border-color:var(--acc);color:var(--acc)}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+.btn.pri:hover{background:var(--acc3);color:#fff}
+.btn.gold{background:var(--gold2);border-color:var(--gold2);color:#23261d;font-weight:600}
+.btn.gold:hover{background:#e0b85c;color:#23261d}
+header .btn{background:rgba(246,243,234,.12);border-color:rgba(246,243,234,.25);color:#fff}
+header .btn:hover{background:rgba(246,243,234,.2);color:#fff;border-color:rgba(246,243,234,.4)}
+header .btn.gold{background:var(--gold2);border-color:var(--gold2);color:#23261d}
+.btn.big{padding:12px 26px;font-size:16px;border-radius:12px}
+.btn.sm{padding:4px 10px;font-size:12.5px;min-height:30px}
+.btn.ico{padding:4px 7px}
+.btn:disabled{opacity:.45;cursor:default}
+.btn.danger:hover{border-color:var(--err);color:var(--err)}
+.btn.on{background:var(--acc2);border-color:var(--acc);color:var(--acc3)}
+main{display:grid;grid-template-columns:1fr 370px;overflow:hidden}
+.list{overflow:auto;padding:18px 20px}
+#drop{border:2px dashed #cdbf98;border-radius:18px;background:var(--card);padding:46px 20px;text-align:center;color:var(--mut);transition:.15s;cursor:pointer}
+#drop.hover{border-color:var(--acc);background:var(--acc2);color:var(--acc3)}
+#drop .big{display:flex;justify-content:center;color:var(--gold);margin-bottom:8px}
+#drop .big svg.ic{width:56px;height:56px;stroke-width:1.3}
+#drop h2{margin:6px 0;color:var(--tx);font-size:20px;font-family:var(--naskh)}
+#drop .stds{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin-top:16px}
+.item{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:12px 14px;margin-bottom:10px}
+.item.sel{border-color:var(--gold2);box-shadow:0 0 0 2px #f3e6c4}
+.row1{display:grid;grid-template-columns:40px 1fr auto;gap:12px;align-items:center}
+.icb{width:40px;height:40px;border-radius:10px;background:var(--acc2);color:var(--acc);display:flex;align-items:center;justify-content:center}
+.item.done .icb{background:#f3e6c4;color:var(--gold3)}
+.item.error .icb{background:#f6dcd8;color:var(--err)}
+.nm{font-weight:600;word-break:break-all;line-height:1.45}
+.meta{color:var(--mut);font-size:12px;margin-top:3px;display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center}
+.err{color:var(--err);font-size:12.5px;margin-top:4px}
+.bar{height:6px;background:#ece6d4;border-radius:5px;overflow:hidden;margin-top:8px}
+.bar i{display:block;height:100%;background:var(--acc);transition:width .3s}
+.badge{font-size:12px;padding:3px 9px;border-radius:20px;background:var(--bg);color:var(--mut);white-space:nowrap}
+.badge.ok{background:#e4ecd2;color:var(--ok)}.badge.err{background:#f6dcd8;color:var(--err)}.badge.run{background:var(--acc2);color:var(--acc3)}
+.acts{display:flex;gap:5px;align-items:center}
+/* مقياس الجهارة */
+.meter{margin-top:12px;display:grid;grid-template-columns:1fr auto;gap:6px 14px;align-items:center}
+.scale{position:relative;height:30px;direction:ltr}
+.scale .trk{position:absolute;left:0;right:0;top:11px;height:8px;border-radius:5px;background:linear-gradient(90deg,#e8e2cf,#ddd5bb 55%,#e8cdb5)}
+.scale .zone{position:absolute;top:7px;height:16px;border-radius:4px;background:rgba(212,168,74,.35);border:1px solid var(--gold2)}
+.scale .tgt{position:absolute;top:3px;width:2px;height:24px;background:var(--gold3)}
+.scale .dot{position:absolute;top:8px;width:14px;height:14px;margin-left:-7px;border-radius:50%;border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.25)}
+.scale .dot.b{background:#9a927c}.scale .dot.a{background:var(--acc)}
+.scale .tk{position:absolute;top:24px;font-size:10px;color:var(--mut);transform:translateX(-50%)}
+.nums{display:grid;grid-template-columns:auto auto auto;gap:2px 12px;font-size:12px;font-variant-numeric:tabular-nums;direction:rtl}
+.nums b{font-weight:600}
+.nums .h{color:var(--mut);font-size:11px}
+.cmp{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.cmp span{font-size:12px;padding:3px 10px;border-radius:20px;display:inline-flex;gap:5px;align-items:center}
+.cmp .y{background:#e4ecd2;color:var(--ok)}.cmp .n{background:#f6dcd8;color:var(--err)}
+.cmp svg.ic{width:13px;height:13px}
+.waves{margin-top:10px;display:grid;gap:4px}
+.waves img{width:100%;height:34px;object-fit:fill;border-radius:6px;background:#f3efe2;display:block}
+.waves .wl{font-size:11px;color:var(--mut)}
+/* لوحة المعاينة */
+#ab{background:var(--card);border:1px solid #d9c690;border-radius:14px;padding:14px 16px;margin-bottom:14px}
+#ab h4{margin:0 0 10px;font-size:15px;display:flex;align-items:center;gap:8px;font-family:var(--naskh)}
+#ab h4 svg.ic{color:var(--gold3)}
+.scrub{position:relative;height:56px;border-radius:8px;background:#f3efe2;cursor:pointer;overflow:hidden;direction:ltr}
+.scrub img{width:100%;height:100%;object-fit:fill;display:block;opacity:.85}
+.scrub .win{position:absolute;top:0;bottom:0;background:rgba(212,168,74,.28);border-left:2px solid var(--gold);border-right:2px solid var(--gold)}
+.scrub .ph{position:absolute;top:0;bottom:0;width:2px;background:var(--acc3)}
+.abrow{display:flex;gap:10px;align-items:center;margin-top:12px;flex-wrap:wrap}
+.sw{display:inline-flex;border:1px solid #d6cfba;border-radius:10px;overflow:hidden}
+.sw button{border:0;background:var(--card);padding:9px 16px;cursor:pointer;display:inline-flex;gap:6px;align-items:center}
+.sw button.on{background:var(--acc);color:#fff}
+.sw button.on.b0{background:#7b735f}
+.abw{position:relative;height:64px;margin-top:10px;border-radius:8px;overflow:hidden;background:#f3efe2;direction:ltr}
+.abw img{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;transition:opacity .15s}
+.abw .ph{position:absolute;top:0;bottom:0;width:2px;background:var(--acc3)}
+/* الشريط الجانبي */
+aside{background:var(--bg);border-right:1px solid var(--bd);padding:16px 18px;overflow:auto}
+aside h3{font-size:12.5px;color:var(--mut);margin:20px 0 8px;font-weight:600;display:flex;align-items:center;gap:6px}
+aside h3 svg.ic{width:15px;height:15px;color:var(--gold3)}
+aside h3:first-child{margin-top:0}
+.std{display:flex;flex-direction:column;gap:4px;max-height:300px;overflow:auto;border:1px solid var(--bd);border-radius:12px;background:var(--card);padding:6px}
+.std .g{font-size:11.5px;color:var(--gold3);font-weight:600;padding:8px 8px 2px}
+.std .o{display:grid;grid-template-columns:1fr auto;gap:8px;padding:7px 10px;border-radius:8px;cursor:pointer;align-items:center}
+.std .o:hover{background:var(--bg)}
+.std .o.on{background:var(--acc);color:#fff}
+.std .o small{font-size:11.5px;opacity:.75;direction:ltr;font-variant-numeric:tabular-nums}
+.tcard{margin-top:10px;background:var(--acc3);color:#f6f3ea;border-radius:12px;padding:12px 14px}
+.tcard .big{display:flex;gap:16px;align-items:baseline;flex-wrap:wrap}
+.tcard .v{font-size:22px;font-weight:600;color:var(--gold2);direction:ltr;font-variant-numeric:tabular-nums}
+.tcard .v,.std .o small,.nums b{unicode-bidi:isolate;direction:ltr;display:inline-block}
+.tcard .l{font-size:11px;color:#cfd4bb}
+.tcard p{margin:8px 0 0;font-size:12px;line-height:1.75;color:#e4e6d6}
+.cust{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid #d6cfba;border-radius:20px;padding:6px 12px;cursor:pointer;background:var(--card);font-size:13px;min-height:32px}
+.chip:hover{border-color:var(--acc)}
+.chip.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.hint{color:var(--mut);font-size:12px;margin-top:6px;line-height:1.7}
+.ctl{display:grid;grid-template-columns:120px 1fr 44px;gap:8px;align-items:center;margin:7px 0;font-size:13px}
+.ctl input[type=range]{accent-color:var(--acc);width:100%}
+.ctl output{font-size:12px;color:var(--mut);text-align:left;direction:ltr;font-variant-numeric:tabular-nums}
+.check{display:flex;gap:8px;align-items:flex-start;cursor:pointer;line-height:1.5;margin:6px 0}
+.check input{accent-color:var(--acc);width:17px;height:17px;margin-top:2px;flex:none}
+.check small{display:block;color:var(--mut)}
+.radio{display:flex;gap:8px;align-items:center;cursor:pointer;margin:6px 0}
+.radio input{accent-color:var(--acc);width:16px;height:16px}
+details.adv{border:1px solid var(--bd);border-radius:12px;background:var(--card);padding:4px 12px;margin-top:10px}
+details.adv summary{cursor:pointer;padding:7px 0;font-size:13px;color:var(--acc3);font-weight:600}
+input[type=text],input[type=number],select{border:1px solid #d6cfba;border-radius:8px;padding:7px 9px;background:#fff;outline:none;min-height:36px;width:100%}
+input:focus,select:focus{border-color:var(--acc)}
+.fld{display:flex;flex-direction:column;gap:4px}
+.fld label{font-size:12px;color:var(--mut)}
+.path{font-size:12px;color:var(--mut);direction:ltr;text-align:left;word-break:break-all;background:var(--card);border:1px solid var(--bd);border-radius:8px;padding:6px 8px;margin-top:6px}
+footer{background:var(--card);border-top:1px solid var(--bd);padding:12px 18px;display:flex;gap:12px;align-items:center}
+#ovbar{flex:1;height:10px;background:#ece6d4;border-radius:6px;overflow:hidden}
+#ovbar i{display:block;height:100%;background:var(--gold);width:0;transition:width .3s}
+#toast{position:fixed;bottom:84px;left:50%;transform:translateX(-50%) translateY(20px);background:#23261d;color:#fff;padding:10px 18px;border-radius:10px;opacity:0;transition:.25s;pointer-events:none;z-index:50;max-width:70vw}
+#toast.show{opacity:1;transform:translateX(-50%)}
+.muted{color:var(--mut)}
+#log{font-size:12px;color:var(--mut);max-height:90px;overflow:auto;margin-top:8px;line-height:1.7}
+@media (max-width:1250px){main{grid-template-columns:1fr 330px}.ctl{grid-template-columns:100px 1fr 40px}}
+</style>
+</head>
+<body>
+<div id="app">
+<header>
+  <div class="logo"><i data-ic="wave"></i>مُحسِّن الصوت</div>
+  <span class="sub">تنقية التسجيلات وضبطها على معايير الإذاعات والمنصات العالمية</span>
+  <div class="grow"></div>
+  <button class="btn gold" id="bFiles"><i data-ic="plus"></i>إضافة ملفات</button>
+  <button class="btn" id="bFolder"><i data-ic="folder"></i>إضافة مجلد</button>
+</header>
+<main>
+  <div class="list" id="list"></div>
+  <aside>
+    <h3><i data-ic="radio"></i>المعيار المطلوب</h3>
+    <div class="std" id="std"></div>
+    <div class="tcard" id="tcard"></div>
+    <div class="cust" id="cust" style="display:none">
+      <div class="fld"><label for="cI">الجهارة (LUFS)</label><input type="number" id="cI" step="0.5" min="-40" max="-5"></div>
+      <div class="fld"><label for="cTP">أقصى ذروة (dBTP)</label><input type="number" id="cTP" step="0.5" min="-9" max="0"></div>
+    </div>
+
+    <h3><i data-ic="sparkle"></i>التحسين</h3>
+    <div class="chips" id="enh"></div>
+    <details class="adv" id="adv">
+      <summary>ضبط تفصيلي</summary>
+      <div class="ctl"><span>تنقية الضوضاء</span><input type="range" id="eDen" min="0" max="1" step="0.05"><output id="oDen"></output></div>
+      <label class="check"><input type="checkbox" id="eAi"><span>تنقية ذكية للكلام (RNNoise)<small id="aiHint">شبكة عصبية تزيل الضجيج وتبقي الصوت البشري</small></span></label>
+      <div class="ctl"><span>وضوح الكلام</span><input type="range" id="eCla" min="0" max="1" step="0.05"><output id="oCla"></output></div>
+      <div class="ctl"><span>تخفيف الصفير (س، ش)</span><input type="range" id="eDes" min="0" max="1" step="0.05"><output id="oDes"></output></div>
+      <div class="ctl"><span>بوابة الصمت</span><input type="range" id="eGat" min="0" max="1" step="0.05"><output id="oGat"></output></div>
+      <div class="ctl"><span>قص الترددات المنخفضة</span><input type="range" id="eHp" min="0" max="200" step="10"><output id="oHp"></output></div>
+      <div class="fld" style="margin:8px 0"><label for="eHum">إزالة الطنين الكهربائي</label><select id="eHum"><option value="0">بدون</option><option value="50">٥٠ هرتز (العراق والخليج وأوروبا)</option><option value="60">٦٠ هرتز (أمريكا والسعودية)</option></select></div>
+      <div class="fld" style="margin:8px 0"><label for="eComp">الضغط الديناميكي</label><select id="eComp"><option value="none">بدون</option><option value="light">خفيف</option><option value="medium">متوسط</option><option value="radio">إذاعي (صوت قريب ومتماسك)</option></select></div>
+      <label class="check"><input type="checkbox" id="eDcl"><span>إزالة الطقطقة والتشويه<small>للتسجيلات القديمة أو المقصوصة الذروات</small></span></label>
+      <label class="check"><input type="checkbox" id="eLev"><span>موازنة المتحدثين<small>يقرّب صوت المتحدث البعيد من القريب</small></span></label>
+      <div class="fld" style="margin:8px 0"><label for="eSil">اختصار فترات الصمت الطويلة</label><select id="eSil"><option value="0">لا</option><option value="1.5">الأطول من ١٫٥ ثانية</option><option value="3">الأطول من ٣ ثوانٍ</option></select></div>
+    </details>
+
+    <h3><i data-ic="note"></i>صيغة الملف الناتج</h3>
+    <select id="fmt" aria-label="الصيغة"></select>
+    <div class="hint" id="fhint"></div>
+
+    <h3><i data-ic="folder"></i>مكان الحفظ</h3>
+    <label class="radio"><input type="radio" name="out" value="same"> بجانب الملف الأصلي</label>
+    <label class="radio"><input type="radio" name="out" value="custom"> في مجلد أختاره</label>
+    <div id="outBox" style="display:none"><button class="btn sm" id="bOut">اختيار المجلد…</button><div class="path" id="outPath">لم يُختر بعد</div></div>
+    <div class="fld" style="margin-top:10px"><label for="suffix">لاحقة اسم الملف</label><input type="text" id="suffix" placeholder="تلقائياً: اسم المعيار"></div>
+    <h3><i data-ic="bolt"></i>السرعة</h3>
+    <label class="radio" style="gap:10px">ملفات في نفس الوقت <select id="oPar" style="width:auto"><option value="1">١</option><option value="2">٢</option><option value="3">٣</option><option value="4">٤</option></select></label>
+    <p class="hint" style="margin-top:18px">الملف الأصلي لا يتغير. تُقاس كل نتيجة بعد الحفظ بمقياس EBU R128 / ITU BS.1770، ويظهر بجانبها هل تطابق المعيار.</p>
+    <p class="hint" id="ver"></p>
+  </aside>
+</main>
+<footer>
+  <button class="btn pri big" id="bStart"><i data-ic="sparkle"></i><span>تحسين وضبط</span></button>
+  <button class="btn big danger" id="bStop" style="display:none"><i data-ic="stop"></i>إيقاف</button>
+  <div id="ovbar"><i></i></div>
+  <span id="ovtxt" class="muted" style="min-width:150px"></span>
+  <button class="btn sm" id="bReport" title="حفظ تقرير نصي بالقياسات قبل وبعد"><i data-ic="doc"></i>تقرير الجودة</button>
+  <button class="btn sm" id="bClear" title="إزالة الملفات المكتملة من القائمة"><i data-ic="broom"></i>تنظيف</button>
+</footer>
+</div>
+<audio id="auA" preload="auto"></audio><audio id="auB" preload="auto"></audio>
+<div id="toast"></div>
+<script>
+'use strict';
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const AR = n => String(n ?? '').replace(/[0-9]/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
+const ICONS = {
+  wave: 'M2 12h2M6 8v8M10 4v16M14 7v10M18 9v6M22 12h-2',
+  plus: 'M12 5v14M5 12h14', folder: 'M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z',
+  radio: 'M4 9h16v11H4zM8 9l9-5M8 14.5a1.5 1.5 0 1 0 0 .01M14 13h3M14 16h3',
+  sparkle: 'M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z',
+  note: 'M9 18V5l12-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM21 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z',
+  bolt: 'M13 2L4 14h7l-1 8 9-12h-7z', play: 'M7 4l13 8-13 8z', pause: 'M7 4h3v16H7zM14 4h3v16h-3z', stop: 'M6 6h12v12H6z', broom: 'M14 4l6 6M4 20l7-7M9 11l4 4-3 5-6-6z',
+  x: 'M6 6l12 12M18 6L6 18', check: 'M5 12l5 5 9-10', warn: 'M12 3l10 18H2zM12 10v4M12 17h.01',
+  head: 'M4 15v-3a8 8 0 0 1 16 0v3M4 15h3v5H5a1 1 0 0 1-1-1zM20 15h-3v5h2a1 1 0 0 0 1-1z',
+  open: 'M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5', doc: 'M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h7',
+  clock: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 2'
+};
+const ic = n => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[n] || ''}"/></svg>`;
+const hydrate = () => $$('i[data-ic]').forEach(i => { i.outerHTML = ic(i.dataset.ic); });
+hydrate();
+
+let ready;
+if (window.pywebview && window.pywebview.api) ready = Promise.resolve();
+else if (window.chrome && window.chrome.webview) ready = new Promise(r => { window.addEventListener('pywebviewready', r); setTimeout(r, 8000); });
+else ready = Promise.resolve();
+async function call(name, ...args) {
+  await ready;
+  let r;
+  if (window.pywebview && window.pywebview.api) r = await window.pywebview.api[name](...args);
+  else r = await (await fetch('/api/' + name, { method: 'POST', body: JSON.stringify(args) })).json();
+  if (r && typeof r === 'object' && r.__error) { toast(r.__error, 6000); throw new Error(r.__error); }
+  return r;
+}
+let toastT;
+function toast(m, ms = 2800) { const t = $('#toast'); t.textContent = m; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), ms); }
+const fmtT = s => { s = Math.round(s || 0); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); };
+const fmtSize = b => b > 1e9 ? AR((b / 1e9).toFixed(2)) + ' جيجا' : b > 1e6 ? AR((b / 1e6).toFixed(1)) + ' ميجا' : AR(Math.max(1, Math.round(b / 1e3))) + ' كيلو';
+const n1 = v => v == null ? '—' : (v <= -98 ? '-∞' : (+v).toFixed(1));
+
+/* ---------- الحالة ---------- */
+let INFO = null, FILES = [], RUNNING = false, SEL = null;
+let OPT = { preset: 'bbc', format: '', enh: 'speech', enhance: null, out: 'same', outdir: '', suffix: '', parallel: 2, custom: { I: -16, TP: -1 } };
+const P = () => { const p = INFO.presets.find(x => x.id === OPT.preset) || INFO.presets[0]; return p.id === 'custom' ? { ...p, ...OPT.custom } : p; };
+const FMTHINT = {
+  wav24: 'جودة استوديو بلا ضغط — للتسليم إلى الإذاعات وللأرشفة.', wav16: 'جودة القرص المدمج (CD).', bwf24: 'صيغة الإذاعات المعتمدة (BWF) — WAV يحمل بيانات المصدر والتاريخ وسجل الترميز.',
+  flac24: 'بلا فقد في الجودة وبنصف الحجم تقريباً.', flac16: 'بلا فقد، بجودة القرص المدمج.', mp3_320: 'أعلى جودة MP3.', mp3_192: 'المطلوب في أغلب منصات البودكاست وفي Audible.',
+  mp3_128: 'حجم صغير للدروس.', mp3_96m: 'أحادي بحجم صغير جداً — للكلام فقط.', mp2_384: 'MPEG Layer II — صيغة أنظمة البث الإذاعي الرقمي (DAB وأجهزة التشغيل الإذاعية).',
+  m4a_256: 'AAC عالي الجودة — مناسب لـ YouTube وApple.', m4a_192: 'AAC للكلام والبث عبر الإنترنت.', opus_128: 'أكفأ صيغة حديثة للبث عبر الإنترنت.', ogg_q6: 'صيغة مفتوحة جيدة الجودة.'
+};
+
+function renderStd() {
+  let g = '', h = '';
+  for (const p of INFO.presets) {
+    if (p.group !== g) { g = p.group; h += `<div class="g">${esc(g)}</div>`; }
+    const v = p.mode === 'rms' ? `RMS ${p.RMS}` : (p.id === 'custom' ? '' : `${p.I} LUFS`);
+    h += `<div class="o${p.id === OPT.preset ? ' on' : ''}" data-p="${p.id}" role="button" tabindex="0"><span>${esc(p.name)}</span><small>${v}</small></div>`;
+  }
+  $('#std').innerHTML = h;
+  const p = P();
+  const tv = p.mode === 'rms'
+    ? `<div><div class="v">${p.rms_min}…${p.rms_max}</div><div class="l">RMS dB</div></div><div><div class="v">≤ ${p.peak_max}</div><div class="l">الذروة dB</div></div><div><div class="v">≤ ${p.noise_max}</div><div class="l">الضوضاء dB</div></div>`
+    : `<div><div class="v">${p.I}</div><div class="l">الجهارة LUFS</div></div><div><div class="v">≤ ${p.TP}</div><div class="l">الذروة dBTP</div></div><div><div class="v">${(p.sr / 1000).toFixed(1).replace('.0', '')}</div><div class="l">كيلوهرتز</div></div>`;
+  $('#tcard').innerHTML = `<div class="big">${tv}</div><p>${esc(p.note)}</p>`;
+  $('#cust').style.display = OPT.preset === 'custom' ? '' : 'none';
+  $('#cI').value = OPT.custom.I; $('#cTP').value = OPT.custom.TP;
+  const sel = $('#std .o.on'); if (sel && !renderStd.done) { sel.scrollIntoView({ block: 'nearest' }); renderStd.done = 1; }
+}
+function renderFmt() {
+  const p = P(), cur = OPT.format || p.fmt;
+  $('#fmt').innerHTML = Object.entries(INFO.formats).map(([k, v]) => `<option value="${k}"${k === cur ? ' selected' : ''}>${esc(v)}${k === p.fmt ? ' — الموصى بها' : ''}</option>`).join('');
+  $('#fhint').textContent = FMTHINT[cur] || '';
+}
+function renderEnh() {
+  $('#enh').innerHTML = Object.entries(INFO.enhance).map(([k, v]) => `<span class="chip${k === OPT.enh ? ' on' : ''}" data-e="${k}">${esc(v.name)}</span>`).join('') + (OPT.enh === 'custom' ? '<span class="chip on">مخصص</span>' : '');
+  const e = OPT.enhance;
+  const pct = v => AR(Math.round(v * 100)) + '٪';
+  $('#eDen').value = e.denoise; $('#oDen').textContent = pct(e.denoise);
+  $('#eCla').value = e.clarity; $('#oCla').textContent = pct(e.clarity);
+  $('#eDes').value = e.deess; $('#oDes').textContent = pct(e.deess);
+  $('#eGat').value = e.gate; $('#oGat').textContent = pct(e.gate);
+  $('#eHp').value = e.hp; $('#oHp').textContent = e.hp ? AR(e.hp) + 'Hz' : 'لا';
+  $('#eAi').checked = !!e.ai; $('#eAi').disabled = !INFO.ai;
+  $('#aiHint').textContent = INFO.ai ? 'شبكة عصبية تزيل الضجيج وتبقي الصوت البشري' : 'نموذج RNNoise غير مثبت — تُستعمل التنقية الطيفية بدلاً منه';
+  $('#eHum').value = String(e.hum); $('#eComp').value = e.comp; $('#eDcl').checked = !!e.declick; $('#eLev').checked = !!e.level; $('#eSil').value = String(e.silence || 0);
+}
+function renderOut() {
+  $$('input[name=out]').forEach(r => r.checked = r.value === OPT.out);
+  $('#outBox').style.display = OPT.out === 'custom' ? '' : 'none';
+  $('#outPath').textContent = OPT.outdir || 'لم يُختر بعد';
+  $('#suffix').value = OPT.suffix || ''; $('#oPar').value = String(OPT.parallel);
+}
+function applyAll() { renderStd(); renderFmt(); renderEnh(); renderOut(); render(); }
+function save() { call('set_settings', OPT).catch(() => { }); }
+
+$('#std').onclick = e => { const o = e.target.closest('.o'); if (!o) return; OPT.preset = o.dataset.p; OPT.format = ''; save(); renderStd(); renderFmt(); render(); abReset(); };
+$('#std').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.target.click(); } };
+$('#cI').onchange = () => { OPT.custom.I = Math.max(-40, Math.min(-5, +$('#cI').value || -16)); save(); renderStd(); render(); abReset(); };
+$('#cTP').onchange = () => { OPT.custom.TP = Math.max(-9, Math.min(0, +$('#cTP').value || -1)); save(); renderStd(); render(); abReset(); };
+$('#fmt').onchange = () => { OPT.format = $('#fmt').value === P().fmt ? '' : $('#fmt').value; save(); renderFmt(); };
+$('#enh').onclick = e => { const c = e.target.closest('.chip[data-e]'); if (!c) return; OPT.enh = c.dataset.e; OPT.enhance = { ...INFO.enhance[OPT.enh] }; save(); renderEnh(); abReset(); };
+function tweak(k, v) { OPT.enhance = { ...OPT.enhance, [k]: v }; OPT.enh = 'custom'; save(); renderEnh(); abReset(); }
+[['eDen', 'denoise'], ['eCla', 'clarity'], ['eDes', 'deess'], ['eGat', 'gate'], ['eHp', 'hp']].forEach(([id, k]) => {
+  $('#' + id).oninput = () => { const o = $('#' + id).nextElementSibling; const v = +$('#' + id).value; o.textContent = k === 'hp' ? (v ? AR(v) + 'Hz' : 'لا') : AR(Math.round(v * 100)) + '٪'; };
+  $('#' + id).onchange = () => tweak(k, +$('#' + id).value);
+});
+$('#eAi').onchange = e => tweak('ai', e.target.checked);
+$('#eHum').onchange = e => tweak('hum', +e.target.value);
+$('#eComp').onchange = e => tweak('comp', e.target.value);
+$('#eDcl').onchange = e => tweak('declick', e.target.checked);
+$('#eLev').onchange = e => tweak('level', e.target.checked);
+$('#eSil').onchange = e => tweak('silence', +e.target.value);
+$$('input[name=out]').forEach(r => r.onchange = () => { OPT.out = r.value; save(); renderOut(); if (OPT.out === 'custom' && !OPT.outdir) $('#bOut').click(); });
+$('#bOut').onclick = async () => { const p = await call('pick_folder'); if (p) { OPT.outdir = p; save(); renderOut(); } };
+$('#suffix').onchange = () => { OPT.suffix = $('#suffix').value.trim(); save(); };
+$('#oPar').onchange = e => { OPT.parallel = +e.target.value; save(); };
+
+/* ---------- الملفات ---------- */
+async function addPaths(paths) {
+  if (!paths || !paths.length) return;
+  const r = await call('add_paths', paths);
+  FILES = r.files;
+  toast(r.added ? `أُضيف ${AR(r.added)} ملف — جارٍ القياس…` : 'لم يُعثر على ملفات جديدة');
+  if (!SEL && FILES.length) SEL = FILES[0].id;
+  render();
+}
+$('#bFiles').onclick = async () => { const r = await call('pick_files'); if (r && r.files) { FILES = r.files; if (!SEL && FILES.length) SEL = FILES[0].id; render(); } };
+$('#bFolder').onclick = async () => { const p = await call('pick_folder'); if (p) addPaths([p]); };
+window.onDroppedPaths = paths => { $('#drop') && $('#drop').classList.remove('hover'); addPaths(paths); };
+document.addEventListener('dragover', e => { e.preventDefault(); const d = $('#drop'); if (d) d.classList.add('hover'); });
+document.addEventListener('dragleave', e => { if (!e.relatedTarget) { const d = $('#drop'); if (d) d.classList.remove('hover'); } });
+document.addEventListener('drop', e => e.preventDefault());
+
+const STATUS = { probing: ['فحص…', 'run'], measuring: ['قياس…', 'run'], ready: ['جاهز', ''], queued: ['في الانتظار', ''], analyzing: ['تحليل…', 'run'], running: ['معالجة…', 'run'], verifying: ['تحقق…', 'run'], done: ['اكتمل', 'ok'], error: ['خطأ', 'err'], canceled: ['أُلغي', ''] };
+function meterHTML(f, p) {
+  const rms = p.mode === 'rms';
+  const lo = -40, hi = -6, X = v => Math.max(0, Math.min(100, (v - lo) / (hi - lo) * 100));
+  const key = rms ? 'RMS' : 'I';
+  const b = f.before && f.before[key], a = f.after && f.after[key];
+  const t = rms ? p.RMS : p.I, tol = rms ? null : (p.tol || 1);
+  const zone = rms ? `left:${X(p.rms_min)}%;width:${X(p.rms_max) - X(p.rms_min)}%` : `left:${X(t - tol)}%;width:${X(t + tol) - X(t - tol)}%`;
+  const ticks = [-36, -30, -24, -18, -12].map(v => `<span class="tk" style="left:${X(v)}%">${v}</span>`).join('');
+  const row = (lbl, m) => m ? `<span class="h">${lbl}</span><span>${rms ? 'RMS' : 'جهارة'} <b>${n1(rms ? m.RMS : m.I)}</b></span><span>ذروة <b>${n1(rms ? m.peak : m.TP)}</b>${rms ? ` · ضوضاء <b>${n1(m.noise)}</b>` : ` · مدى <b>${n1(m.LRA)}</b>`}</span>` : '';
+  return `<div class="meter"><div class="scale" title="${rms ? 'RMS dB' : 'LUFS'}"><div class="trk"></div><div class="zone" style="${zone}"></div><div class="tgt" style="left:${X(t)}%"></div>
+    ${b != null ? `<div class="dot b" style="left:${X(b)}%" title="قبل: ${n1(b)}"></div>` : ''}${a != null ? `<div class="dot a" style="left:${X(a)}%" title="بعد: ${n1(a)}"></div>` : ''}${ticks}</div>
+    <div class="nums">${row('قبل', f.before)}${row('بعد', f.after)}</div></div>`;
+}
+function checks(meas, p) {
+  if (!meas) return [];
+  if (p.mode === 'rms') return [['RMS', p.rms_min <= meas.RMS && meas.RMS <= p.rms_max], ['الذروة', meas.peak <= p.peak_max], ['الضوضاء', meas.noise <= p.noise_max]];
+  return [['الجهارة', Math.abs(meas.I - p.I) <= (p.tol || 1) + .05], ['الذروة الحقيقية', meas.TP <= p.TP + .05]];
+}
+function render() {
+  if (!INFO) return;
+  const L = $('#list'), p = P();
+  if (!FILES.length) {
+    L.innerHTML = `<div id="drop"><div class="big">${ic('wave')}</div><h2>اسحب التسجيلات هنا</h2><div>أو اضغط لاختيار ملفات صوت أو فيديو — يمكنك إضافة مجلد كامل</div>
+      <div class="stds">${['EBU R128', 'BBC', 'ATSC A/85', 'Spotify', 'Apple Podcasts', 'YouTube', 'Audible'].map(s => `<span class="badge">${s}</span>`).join('')}</div></div>`;
+    $('#drop').onclick = () => $('#bFiles').click();
+    footer(); return;
+  }
+  const sel = FILES.find(f => f.id === SEL);
+  let h = sel && sel.status !== 'error' && sel.before ? abHTML(sel) : '';
+  for (const f of FILES) {
+    const [st, cls] = STATUS[f.status] || [f.status, ''];
+    const i = f.info || {};
+    const prevChecks = checks(f.before, p), afterChecks = f.after ? checks(f.after, p) : null;
+    const allOk = afterChecks && afterChecks.every(x => x[1]);
+    h += `<div class="item ${f.status}${f.id === SEL ? ' sel' : ''}" data-id="${f.id}">
+      <div class="row1"><div class="icb">${ic(f.status === 'done' ? 'check' : f.status === 'error' ? 'warn' : 'wave')}</div>
+      <div><div class="nm">${esc(f.name)}</div><div class="meta">${i.dur ? `<span>${AR(fmtT(i.dur))}</span>` : ''}${i.codec ? `<span>${esc(i.codec.toUpperCase())}</span>` : ''}${i.sr ? `<span>${AR((i.sr / 1000).toFixed(1))} ك.هـ</span>` : ''}${i.ch ? `<span>${i.ch === 1 ? 'أحادي' : i.ch === 2 ? 'ستيريو' : AR(i.ch) + ' قنوات'}</span>` : ''}<span>${fmtSize(f.size)}</span>
+        ${f.out ? `<span>← ${esc(f.fmt)} · ${fmtSize(f.out_size)}</span>` : ''}</div></div>
+      <div class="acts"><span class="badge ${allOk ? 'ok' : afterChecks ? 'err' : cls}">${afterChecks ? (allOk ? 'مطابق للمعيار' : 'يحتاج مراجعة') : st}</span>
+        ${f.before && f.status !== 'running' ? `<button class="btn ico${f.id === SEL ? ' on' : ''}" data-a="sel" title="استماع ومقارنة">${ic('head')}</button>` : ''}
+        ${f.out ? `<button class="btn ico" data-a="play" title="تشغيل النتيجة">${ic('play')}</button><button class="btn ico" data-a="show" title="فتح المجلد">${ic('open')}</button>` : ''}
+        ${['running', 'analyzing', 'verifying'].includes(f.status) ? '' : `<button class="btn ico danger" data-a="rm" title="إزالة من القائمة">${ic('x')}</button>`}</div></div>
+      ${f.error ? `<div class="err">${esc(f.error)}</div>` : ''}
+      ${f.before ? meterHTML(f, p) : ''}
+      ${f.before ? `<div class="cmp">${(afterChecks || prevChecks).map(([n, ok]) => `<span class="${ok ? 'y' : 'n'}">${ic(ok ? 'check' : 'x')}${afterChecks ? '' : 'الأصل: '}${n}</span>`).join('')}</div>` : ''}
+      ${f.wave1 ? `<div class="waves"><span class="wl">قبل</span><img src="${f.wave0}" alt=""><span class="wl">بعد</span><img src="${f.wave1}" alt=""></div>` : ''}
+      ${['running', 'analyzing', 'queued', 'verifying'].includes(f.status) ? `<div class="bar"><i style="width:${Math.round((f.progress || 0) * 100)}%"></i></div>` : ''}
+    </div>`;
+  }
+  const keepT = $('#auA').currentTime;
+  L.innerHTML = h;
+  bindAB();
+  footer();
+}
+$('#list').addEventListener('click', async e => {
+  const b = e.target.closest('[data-a]'); if (!b) return;
+  const id = b.closest('.item').dataset.id, f = FILES.find(x => x.id === id);
+  if (b.dataset.a === 'rm') { FILES = await call('remove', id); if (SEL === id) { SEL = null; abStop(); } render(); }
+  if (b.dataset.a === 'sel') { if (SEL !== id) { SEL = id; abReset(); } render(); $('#list').scrollTo({ top: 0, behavior: 'smooth' }); }
+  if (b.dataset.a === 'show') call('show_in_folder', f.out);
+  if (b.dataset.a === 'play') call('open_file', f.out);
+});
+
+/* ---------- المعاينة: الأصل مقابل المحسَّن ---------- */
+let AB = { fid: null, start: null, data: null, side: 'b', loading: false };
+function abReset() { abStop(); AB.data = null; render(); }
+function abStop() { $('#auA').pause(); $('#auB').pause(); }
+function abHTML(f) {
+  const dur = f.info.dur || 1, ln = Math.min(30, dur);
+  if (AB.fid !== f.id) { AB = { fid: f.id, start: Math.max(0, Math.min(dur * 0.2, dur - ln)), data: null, side: 'b', loading: false }; }
+  const L = ln / dur * 100, S = AB.start / dur * 100;
+  const d = AB.data;
+  return `<div id="ab"><h4>${ic('head')}استمع وقارن: ${esc(f.name)}</h4>
+    <div class="scrub" id="scrub" title="اضغط لاختيار المقطع الذي تريد سماعه">${f.wave0 ? `<img src="${f.wave0}" alt="">` : ''}<div class="win" style="left:${S}%;width:${L}%"></div></div>
+    <div class="hint">المقطع المختار: من ${AR(fmtT(AB.start))} إلى ${AR(fmtT(AB.start + ln))} — اضغط على الموجة لاختيار مقطع آخر.</div>
+    ${d ? `<div class="abw" id="abw"><img id="wA" src="${d.wa || ''}" alt="" style="opacity:${AB.side === 'a' ? 1 : 0}"><img id="wB" src="${d.wb || ''}" alt="" style="opacity:${AB.side === 'b' ? 1 : 0}"><div class="ph" id="abph" style="left:0"></div></div>` : ''}
+    <div class="abrow">
+      <button class="btn pri" id="abPlay"${AB.loading ? ' disabled' : ''}>${ic(d && !$('#auA').paused ? 'pause' : 'play')}<span>${AB.loading ? 'جارٍ تجهيز المعاينة…' : d ? 'تشغيل / إيقاف' : 'تجهيز المعاينة وتشغيلها'}</span></button>
+      <div class="sw"><button data-s="a" class="${AB.side === 'a' ? 'on b0' : ''}">الأصل</button><button data-s="b" class="${AB.side === 'b' ? 'on' : ''}">بعد التحسين</button></div>
+      <span class="muted" style="font-size:12px">مفتاح المسافة للتشغيل، وحرف B للتبديل أثناء الاستماع</span>
+    </div></div>`;
+}
+function bindAB() {
+  const s = $('#scrub'); if (!s) return;
+  s.onclick = e => {
+    const f = FILES.find(x => x.id === AB.fid); const r = s.getBoundingClientRect();
+    const dur = f.info.dur, ln = Math.min(30, dur);
+    AB.start = Math.max(0, Math.min(dur - ln, (e.clientX - r.left) / r.width * dur - ln / 2));
+    abStop(); AB.data = null; render();
+  };
+  $('#abPlay').onclick = abToggle;
+  $$('#ab .sw button').forEach(b => b.onclick = () => abSide(b.dataset.s));
+}
+async function abToggle() {
+  const A = $('#auA'), B = $('#auB');
+  if (!AB.data) {
+    AB.loading = true; render();
+    try {
+      AB.data = await call('preview', AB.fid, AB.start, { preset: OPT.preset, enhance: OPT.enhance, custom: OPT.preset === 'custom' ? OPT.custom : null });
+      A.src = AB.data.a; B.src = AB.data.b;
+      await Promise.all([A, B].map(x => new Promise(r => { if (x.readyState >= 3) r(); else { x.oncanplay = r; setTimeout(r, 4000); } })));
+    } catch (e) { AB.loading = false; render(); return; }
+    AB.loading = false; render();
+  }
+  if (A.paused) { B.currentTime = A.currentTime; abVol(); A.play(); B.play(); } else abStop();
+  render();
+}
+function abVol() { $('#auA').muted = AB.side !== 'a'; $('#auB').muted = AB.side !== 'b'; }
+function abSide(s) {
+  AB.side = s; abVol();
+  const A = $('#auA'), B = $('#auB'); if (Math.abs(A.currentTime - B.currentTime) > .05) B.currentTime = A.currentTime;
+  $$('#ab .sw button').forEach(b => { b.className = b.dataset.s === s ? (s === 'a' ? 'on b0' : 'on') : ''; });
+  if ($('#wA')) { $('#wA').style.opacity = s === 'a' ? 1 : 0; $('#wB').style.opacity = s === 'b' ? 1 : 0; }
+}
+$('#auA').ontimeupdate = () => { const A = $('#auA'), ph = $('#abph'); if (ph && A.duration) ph.style.left = (A.currentTime / A.duration * 100) + '%'; };
+$('#auA').onended = () => { abStop(); render(); };
+document.addEventListener('keydown', e => {
+  if (e.target.matches('input,select,textarea')) return;
+  if (e.code === 'Space' && $('#ab')) { e.preventDefault(); abToggle(); }
+  if ((e.key === 'b' || e.key === 'B' || e.key === 'لا') && AB.data) abSide(AB.side === 'a' ? 'b' : 'a');
+});
+
+/* ---------- التشغيل ---------- */
+function footer() {
+  const act = FILES.filter(f => ['queued', 'analyzing', 'running', 'verifying', 'done'].includes(f.status));
+  const busy = FILES.filter(f => ['queued', 'analyzing', 'running', 'verifying'].includes(f.status));
+  const ready = FILES.filter(f => ['ready', 'done', 'canceled'].includes(f.status)).length;
+  $('#bStart').style.display = RUNNING ? 'none' : ''; $('#bStop').style.display = RUNNING ? '' : 'none';
+  $('#bStart').disabled = !ready;
+  const tot = act.length ? act.reduce((s, f) => s + (f.status === 'done' ? 1 : f.progress || 0), 0) / act.length : 0;
+  $('#ovbar i').style.width = (RUNNING ? tot * 100 : (act.length && !busy.length ? 100 : 0)) + '%';
+  const done = FILES.filter(f => f.status === 'done').length, measuring = FILES.filter(f => ['probing', 'measuring'].includes(f.status)).length;
+  $('#ovtxt').textContent = RUNNING ? `${AR(done)} من ${AR(act.length)}` : measuring ? `قياس ${AR(measuring)} ملف…` : FILES.length ? `${AR(FILES.length)} ملف${done ? ` · اكتمل ${AR(done)}` : ''}` : '';
+  $('#bReport').disabled = !done;
+}
+$('#bStart').onclick = async () => {
+  abStop();
+  const ok = await call('start', { preset: OPT.preset, format: OPT.format || P().fmt, enhance: OPT.enhance, outdir: OPT.out === 'custom' ? OPT.outdir : '', suffix: OPT.suffix || null, parallel: OPT.parallel, custom: OPT.preset === 'custom' ? OPT.custom : null });
+  if (ok) { RUNNING = true; FILES = await call('files'); render(); }
+};
+$('#bStop').onclick = () => call('stop');
+$('#bClear').onclick = async () => { FILES = await call('clear_done'); if (!FILES.find(f => f.id === SEL)) SEL = FILES[0] ? FILES[0].id : null; render(); };
+$('#bReport').onclick = async () => { const p = await call('report', OPT.preset); toast('حُفظ التقرير: ' + p, 5000); call('show_in_folder', p); };
+
+let renderT = null;
+const soon = () => { clearTimeout(renderT); renderT = setTimeout(render, 60); };
+async function pollLoop() {
+  try {
+    const r = await call('poll');
+    let changed = false;
+    for (const [k, v] of r.events) {
+      if (k === 'file') { const i = FILES.findIndex(f => f.id === v.id); if (i >= 0) FILES[i] = v; else FILES.push(v); changed = true; if (!SEL && v.before) SEL = v.id; }
+      if (k === 'prog') { const f = FILES.find(x => x.id === v.id); if (f) { f.progress = v.p; const bar = $(`.item[data-id="${v.id}"] .bar i`); if (bar) bar.style.width = Math.round(v.p * 100) + '%'; footer(); } }
+      if (k === 'done') { RUNNING = false; changed = true; const d = FILES.filter(f => f.status === 'done' && f.result); const ok = d.filter(f => f.result.every(x => x.ok)).length; if (d.length) toast(`انتهت المعالجة — ${AR(ok)} من ${AR(d.length)} مطابق للمعيار`, 4500); }
+    }
+    if (RUNNING !== r.running) { RUNNING = r.running; changed = true; }
+    if (changed && !($('#auA').paused === false)) soon();
+    else if (changed) footer();
+  } catch (e) { }
+  setTimeout(pollLoop, RUNNING ? 400 : 700);
+}
+
+(async () => {
+  INFO = await call('info');
+  const s = await call('get_settings');
+  OPT = { ...OPT, ...(s || {}) };
+  if (!OPT.enhance) OPT.enhance = { ...INFO.enhance[OPT.enh] || INFO.enhance.speech };
+  if (!INFO.presets.find(p => p.id === OPT.preset)) OPT.preset = 'bbc';
+  if (OPT.format && !INFO.formats[OPT.format]) OPT.format = '';
+  $('#ver').textContent = `الإصدار ${AR(INFO.version)}${INFO.ffmpeg ? '' : ' — تنبيه: FFmpeg غير موجود'}`;
+  FILES = await call('files');
+  applyAll();
+  pollLoop();
+})();
+</script>
+</body>
+</html>
