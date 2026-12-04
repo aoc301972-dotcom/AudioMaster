@@ -211,6 +211,7 @@ def measure(path, ss=None, t=None, chain=None):
             v = mm[-1]
             out[key] = float(v) if v != "-inf" else -99.0
     if "I" not in out:
+        log("measure failed: " + " ".join(cmd) + "\n" + txt[-3000:])
         raise RuntimeError("تعذر قياس الصوت: " + "\n".join(txt.strip().splitlines()[-3:]))
     return out
 
@@ -283,39 +284,54 @@ def rms_tail(m, p):
     return out, gain, noise
 
 
-def loudnorm_pass1(path, chain, p):
-    af = ",".join(chain + [f"loudnorm=I={p['I']}:TP={p['TP']}:LRA={p.get('LRA', 15)}:print_format=json"])
-    d, _ = rnn_model()
-    r = run([tool("ffmpeg"), "-hide_banner", "-nostdin", "-i", path, "-map", "0:a:0", "-af", af, "-f", "null", "-"], timeout=7200, cwd=d)
-    txt = r.stderr.decode("utf-8", "ignore")
-    m = re.findall(r"\{[^{}]*\"input_i\"[^{}]*\}", txt, re.S)
-    if not m:
-        raise RuntimeError("تعذر تحليل الملف: " + "\n".join(txt.strip().splitlines()[-4:]))
-    return json.loads(m[-1])
+def measure_chain(path, chain, log_fn=None):
+    """يقيس ناتج سلسلة التحسين. إذا تعطّل FFmpeg مع مرشح التنقية الذكية (arnndn) يعيد المحاولة بالتنقية الطيفية."""
+    try:
+        return measure(path, chain=",".join(chain) if chain else None), chain
+    except Exception as ex:
+        if not any(x.startswith("arnndn") for x in chain):
+            raise
+        log("arnndn failed, falling back to afftdn: " + str(ex))
+        chain = [("afftdn=nr=18:nf=-42:tn=1" if x.startswith("arnndn") else x) for x in chain]
+        if log_fn:
+            log_fn("تعذرت التنقية الذكية مع هذا الملف، استُعملت التنقية الطيفية بدلاً منها")
+        return measure(path, chain=",".join(chain) if chain else None), chain
+
+
+def lufs_tail(gain, tp, sr, dither=False):
+    """رفع المستوى ثم محدِّد ذروة يعمل بدقة 192 كيلوهرتز ليضبط الذروة الحقيقية (True Peak) لا ذروة العينات فقط."""
+    lim = 10 ** ((tp - 0.3) / 20)
+    return [f"volume={gain:.2f}dB", "aresample=192000",
+            f"alimiter=limit={max(0.0625, lim):.5f}:attack=1:release=80:level=false",
+            f"aresample={sr}" + (":dither_method=triangular_hp" if dither else "")]
 
 
 def final_filters(path, e, p, fmt, log_fn=None):
-    """السلسلة الكاملة للمرور الثاني: التحسين ثم التسوية الدقيقة على المعيار."""
+    """سلسلة التحسين ثم القياس الأولي. يعيد (السلسلة، قياس ناتج التحسين)."""
     chain = build_chain(e)
     if p.get("mono"):
         chain.append("pan=mono|c0=0.5*c0+0.5*c1" if (probe(path).get("ch") or 1) >= 2 else "anull")
-    if p.get("mode") == "rms":
-        d, _ = rnn_model()
-        m = measure(path, chain=",".join(chain) if chain else None)
-        tail, gain, noise = rms_tail(m, p)
-        chain += tail
-        if log_fn:
-            log_fn(f"RMS قبل {m.get('RMS', 0):.1f} dB ← رفع {gain:+.1f} dB ومحدِّد ذروة {p['TP']} dB" + (" وبوابة ضوضاء" if len(tail) == 3 else ""))
-    else:
-        j = loudnorm_pass1(path, chain, p)
-        lra = max(float(p.get("LRA", 15)), min(50, float(j.get("input_lra", 7)) + 1))
-        chain.append(f"loudnorm=I={p['I']}:TP={p['TP']}:LRA={lra:.1f}:measured_I={j['input_i']}:measured_TP={j['input_tp']}:measured_LRA={j['input_lra']}:"
-                     f"measured_thresh={j['input_thresh']}:offset={j['target_offset']}:linear=true:print_format=summary")
-        if log_fn:
-            log_fn(f"قبل: {float(j['input_i']):.1f} LUFS، ذروة {float(j['input_tp']):.1f} dBTP ← الهدف {p['I']} LUFS")
+    m, chain = measure_chain(path, chain, log_fn)
+    if log_fn:
+        if p.get("mode") == "rms":
+            log_fn(f"RMS بعد التحسين {m.get('RMS', 0):.1f} dB ← الهدف {p['RMS']} dB")
+        else:
+            log_fn(f"بعد التحسين: {m['I']:.1f} LUFS، ذروة {m['TP']:.1f} dBTP ← الهدف {p['I']} LUFS")
+    return chain, m
+
+
+def tail_for(m, p, fmt, adj_gain=0.0, adj_tp=0.0):
+    """المرحلة الأخيرة: ضبط المستوى والذروة. adj_* تصحيحات من محاولة سابقة."""
     F = FORMATS[fmt]
-    chain.append(f"aresample={p.get('sr', 48000)}" + (":dither_method=triangular_hp" if F.get("dither") else ""))
-    return chain
+    sr = p.get("sr", 48000)
+    if p.get("mode") == "rms":
+        q = dict(p, TP=p["TP"] + adj_tp)
+        t, gain, _ = rms_tail(m, q)
+        if adj_gain:
+            t[0] = f"volume={gain + adj_gain:.2f}dB"
+        return t + [f"aresample={sr}" + (":dither_method=triangular_hp" if F.get("dither") else "")]
+    gain = p["I"] - m["I"] + adj_gain
+    return lufs_tail(gain, p["TP"] + adj_tp, sr, F.get("dither"))
 
 
 # ================================================================ خادم المعاينة
@@ -537,19 +553,13 @@ class Api:
             chain = build_chain(e)
             if p.get("mono"):
                 chain.append("pan=mono|c0=0.5*c0+0.5*c1" if (f["info"].get("ch") or 1) >= 2 else "anull")
-            if p.get("mode") == "rms":
-                m = measure(f["path"], chain=",".join(chain) if chain else None) if not f.get("_rms") else f["_rms"]
-                f["_rms"] = m
-                chain += rms_tail(m, p)[0]
-            else:
-                # التسوية تُحسب على الملف كاملاً مرة واحدة حتى يطابق مستوى المعاينة النتيجة النهائية
-                ck = json.dumps([e, p["I"], p["TP"]], sort_keys=True)
-                if f.get("_ln_key") != ck:
-                    f["_ln"] = loudnorm_pass1(f["path"], chain, p)
-                    f["_ln_key"] = ck
-                j = f["_ln"]
-                gain = p["I"] - float(j["input_i"])
-                chain += [f"volume={gain:.2f}dB", f"alimiter=limit={10 ** (p['TP'] / 20):.4f}:attack=2:release=50:level=false"]
+            # القياس على الملف كاملاً مرة واحدة حتى يطابق مستوى المعاينة النتيجة النهائية
+            ck = json.dumps([e, p["id"], p.get("I"), p.get("TP")], sort_keys=True)
+            if f.get("_m_key") != ck:
+                f["_m"] = measure_chain(f["path"], chain)
+                f["_m_key"] = ck
+            m, chain = f["_m"]
+            chain = chain + tail_for(m, p, "wav24")[:-1]
             r = run([tool("ffmpeg"), "-hide_banner", "-nostdin", "-y", "-ss", f"{ss:.2f}", "-t", f"{ln:.2f}", "-i", f["path"], "-map", "0:a:0", "-af", ",".join(chain + ["aresample=48000"]), "-ac", "2", b], timeout=900, cwd=d)
             if r.returncode != 0:
                 raise RuntimeError("تعذرت المعاينة: " + r.stderr.decode("utf-8", "ignore").strip().splitlines()[-1])
@@ -573,6 +583,8 @@ class Api:
         self._running = True
         for f in todo:
             f["status"], f["progress"], f["error"] = "queued", 0, None
+            f["after"] = f["result"] = f["out"] = None
+            f.pop("wave1", None)
         threading.Thread(target=self._run, args=(todo, opts), daemon=True).start()
         return True
 
@@ -590,6 +602,45 @@ class Api:
             self._running = False
             self._ev("done")
 
+    def _encode(self, f, p, F, base, chain, tmp):
+        cmd = [tool("ffmpeg"), "-hide_banner", "-nostdin", "-y", "-i", f["path"], "-map", "0:a:0", "-af", ",".join(chain)]
+        cmd += ["-ac", "1" if p.get("mono") else str(min(2, max(1, f["info"].get("ch") or 2)))]
+        cmd += F["args"]
+        cmd += ["-metadata", f"title={base}", "-metadata", f"comment=مُحسِّن الصوت — {p['name']}"]
+        if F.get("bwf"):
+            cmd += ["-metadata", f"description={base} — {p['name']}", "-metadata", "originator=AudioMaster",
+                    "-metadata", f"origination_date={time.strftime('%Y-%m-%d')}", "-metadata", f"origination_time={time.strftime('%H:%M:%S')}",
+                    "-metadata", f"coding_history=A=PCM,F={p.get('sr', 48000)},W=24,M={'mono' if p.get('mono') else 'stereo'},T=AudioMaster {APP_VERSION}"]
+        fmt_name = {".wav": "wav", ".flac": "flac", ".mp3": "mp3", ".mp2": "mp2", ".m4a": "ipod", ".opus": "opus", ".ogg": "ogg"}[F["ext"]]
+        cmd += ["-progress", "pipe:1", "-nostats", "-f", fmt_name, tmp]
+        f["status"], f["progress"] = "running", 0
+        self._ev("file", f)
+        d, _ = rnn_model()
+        proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, creationflags=NO_WINDOW, cwd=d)
+        err = []
+        threading.Thread(target=lambda: [err.append(l.decode("utf-8", "ignore")) or err.__delitem__(slice(0, -20)) for l in proc.stderr], daemon=True).start()
+        dur = f["info"]["dur"] or 1
+        last = 0
+        for raw in proc.stdout:
+            line = raw.decode("utf-8", "ignore").strip()
+            if line.startswith("out_time_us="):
+                try:
+                    f["progress"] = min(.97, int(line.split("=")[1]) / 1e6 / dur)
+                    if time.time() - last > .5:
+                        self._ev("prog", {"id": f["id"], "p": f["progress"]})
+                        last = time.time()
+                except ValueError:
+                    pass
+            if self._cancel.is_set():
+                proc.kill()
+                break
+        proc.wait()
+        if self._cancel.is_set():
+            raise InterruptedError()
+        if proc.returncode != 0 or not os.path.isfile(tmp):
+            log("encode failed: " + " ".join(cmd) + "\n" + "".join(err))
+            raise RuntimeError("فشلت المعالجة: " + "".join(err[-4:]).strip())
+
     def _one(self, f, opts):
         if self._cancel.is_set():
             f["status"] = "canceled"
@@ -604,7 +655,7 @@ class Api:
         try:
             f["status"] = "analyzing"
             self._ev("file", f)
-            chain = final_filters(f["path"], e, p, fmt, lg)
+            chain, m0 = final_filters(f["path"], e, p, fmt, lg)
             if self._cancel.is_set():
                 raise InterruptedError()
             outdir = opts.get("outdir") or os.path.dirname(f["path"])
@@ -613,48 +664,27 @@ class Api:
             tag = re.sub(r'[\\/:*?"<>|]+', " ", opts.get("suffix") if opts.get("suffix") is not None else p["name"].split(" (")[0]).strip()
             out = unique_path(os.path.join(outdir, f"{base}{' - ' + tag if tag else ''}{F['ext']}"))
             tmp = out + ".part" + F["ext"]
-            cmd = [tool("ffmpeg"), "-hide_banner", "-nostdin", "-y", "-i", f["path"], "-map", "0:a:0", "-af", ",".join(chain)]
-            cmd += ["-ac", "1" if p.get("mono") else str(min(2, max(1, f["info"].get("ch") or 2)))]
-            cmd += F["args"]
-            meta_title = base
-            cmd += ["-metadata", f"title={meta_title}", "-metadata", f"comment=مُحسِّن الصوت — {p['name']}"]
-            if F.get("bwf"):
-                cmd += ["-metadata", f"description={meta_title} — {p['name']}", "-metadata", "originator=AudioMaster",
-                        "-metadata", f"origination_date={time.strftime('%Y-%m-%d')}", "-metadata", f"origination_time={time.strftime('%H:%M:%S')}",
-                        "-metadata", f"coding_history=A=PCM,F={p.get('sr', 48000)},W=24,M={'mono' if p.get('mono') else 'stereo'},T=AudioMaster {APP_VERSION}"]
-            fmt_name = {".wav": "wav", ".flac": "flac", ".mp3": "mp3", ".mp2": "mp2", ".m4a": "ipod", ".opus": "opus", ".ogg": "ogg"}[F["ext"]]
-            cmd += ["-progress", "pipe:1", "-nostats", "-f", fmt_name, tmp]
-            f["status"] = "running"
-            self._ev("file", f)
-            d, _ = rnn_model()
-            proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, creationflags=NO_WINDOW, cwd=d)
-            err = []
-            threading.Thread(target=lambda: [err.append(l.decode("utf-8", "ignore")) or err.__delitem__(slice(0, -20)) for l in proc.stderr], daemon=True).start()
-            dur = f["info"]["dur"] or 1
-            last = 0
-            for raw in proc.stdout:
-                line = raw.decode("utf-8", "ignore").strip()
-                if line.startswith("out_time_us="):
-                    try:
-                        f["progress"] = min(.97, int(line.split("=")[1]) / 1e6 / dur)
-                        if time.time() - last > .5:
-                            self._ev("prog", {"id": f["id"], "p": f["progress"]})
-                            last = time.time()
-                    except ValueError:
-                        pass
-                if self._cancel.is_set():
-                    proc.kill()
+            # حلقة مغلقة: نرمّز ثم نقيس الملف الناتج نفسه، ونصحح المستوى والذروة إن لم يطابق (حتى 3 محاولات)
+            adj_gain = adj_tp = 0.0
+            for attempt in range(3):
+                self._encode(f, p, F, base, chain + tail_for(m0, p, fmt, adj_gain, adj_tp), tmp)
+                f["status"] = "verifying"
+                self._ev("file", f)
+                after = measure(tmp)
+                res = check(after, p)
+                close = abs(after.get("RMS", 0) - p["RMS"]) <= 0.7 if p.get("mode") == "rms" else abs(after["I"] - p["I"]) <= 0.4
+                if (all(x["ok"] for x in res) and close) or attempt == 2:
                     break
-            proc.wait()
-            if self._cancel.is_set():
-                raise InterruptedError()
-            if proc.returncode != 0 or not os.path.isfile(tmp):
-                raise RuntimeError("فشلت المعالجة: " + "".join(err[-4:]).strip())
+                if p.get("mode") == "rms":
+                    adj_gain += p["RMS"] - after.get("RMS", p["RMS"])
+                    adj_tp -= max(0.0, after.get("peak", -99) - p["peak_max"]) + 0.3
+                else:
+                    adj_gain += p["I"] - after["I"]
+                    adj_tp -= max(0.0, after["TP"] - p["TP"]) + 0.2
+                lg(f"تصحيح ({attempt + 2}): الجهارة {after.get('I', 0):.1f} والذروة {after.get('TP', 0):.1f} — إعادة الضبط")
             os.replace(tmp, out)
             tmp = None
-            f["status"] = "verifying"
-            self._ev("file", f)
-            f["after"] = measure(out)
+            f["after"] = after
             f["out"] = out
             f["out_size"] = os.path.getsize(out)
             f["fmt"] = F["name"]
@@ -729,6 +759,12 @@ def selftest(out_path):
              "-f", "lavfi", "-i", "anoisesrc=d=12:c=pink:a=0.02", "-f", "lavfi", "-i", "sine=f=50:d=12,volume=0.05",
              "-filter_complex", "[0][1][2]amix=inputs=3:normalize=0,pan=stereo|c0=c0|c1=c0", "-ar", "44100", src], timeout=120)
         lines.append(("OK   " if os.path.isfile(src) else "FAIL ") + "make source")
+        # ملف أحادي MP3 بذروات حادة قرب 0 dBFS (الحالة التي كانت تفشل)
+        src2 = os.path.join(tmpd, "peaky_mono.mp3")
+        run([ff, "-hide_banner", "-y", "-f", "lavfi", "-i", "anoisesrc=d=40:c=pink:a=1,bandpass=f=500:w=900,volume=14,volume='if(lt(mod(t,0.9),0.5),1,0.08)':eval=frame",
+             "-f", "lavfi", "-i", "aevalsrc='0.95*sin(2*PI*2500*t)*lt(mod(t,1.7),0.004)':d=40:s=48000",
+             "-filter_complex", "[0][1]amix=inputs=2:normalize=0,alimiter=limit=0.97", "-ac", "1", "-ar", "48000", "-c:a", "libmp3lame", "-b:a", "320k", src2], timeout=120)
+        lines.append(("OK   " if os.path.isfile(src2) else "FAIL ") + "make peaky source")
         b = measure(src)
         lines.append(f"OK   measure before: {b}")
         api = Api(dev=True)
@@ -745,6 +781,20 @@ def selftest(out_path):
                 time.sleep(.3)
             ok = f["status"] == "done" and all(x["ok"] for x in f.get("result", []))
             lines.append(("OK   " if ok else "FAIL ") + f"{pid}/{fmt}: {f['status']} {f.get('error') or ''} {f.get('after')} {[(x['name'], x['ok']) for x in f.get('result', [])]}")
+        api2 = Api(dev=True)
+        api2.add_paths([src2])
+        t0 = time.time()
+        while any(f["status"] in ("probing", "measuring") for f in api2._files) and time.time() - t0 < 120:
+            time.sleep(.2)
+        for pid, fmt in (("atsc", "bwf24"), ("youtube", "m4a_256"), ("spotify", "wav16"), ("applepod", "mp3_192")):
+            f = api2._files[0]
+            f["status"] = "ready"
+            api2.start({"preset": pid, "format": fmt, "enhance": ENHANCE["speech"], "outdir": os.path.join(tmpd, "peaky_" + pid), "suffix": pid})
+            t0 = time.time()
+            while api2._running and time.time() - t0 < 300:
+                time.sleep(.3)
+            ok = f["status"] == "done" and all(x["ok"] for x in f.get("result") or [])
+            lines.append(("OK   " if ok else "FAIL ") + f"peaky {pid}/{fmt}: {f['status']} {f.get('error') or ''} {f.get('after')}")
         pv = api.preview(api._files[0]["id"], 2, {"preset": "ebu", "enhance": ENHANCE["podcast"]})
         lines.append(("OK   " if isinstance(pv, dict) and pv.get("b") else "FAIL ") + f"preview {str(pv)[:120]}")
     except Exception as e:
